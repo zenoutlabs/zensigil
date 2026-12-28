@@ -5,6 +5,7 @@ import re
 from html.parser import HTMLParser
 from pathlib import Path
 import sys
+import unicodedata
 from urllib.parse import unquote, urlsplit
 from . import __version__, check, run
 from .jsonio import loads
@@ -293,6 +294,40 @@ def parser_for_cli():
     return parser
 
 
+def source_excerpt(line, column):
+    """Render up to 72 terminal cells without changing source coordinates."""
+    def token(char):
+        if not char.isprintable():
+            escaped = ascii(char)[1:-1]
+            return escaped, len(escaped)
+        if unicodedata.category(char) in ("Mn", "Me"):
+            return char, 0
+        return char, 2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
+
+    line = line.rstrip("\r")
+    pos = min(len(line), max(0, column - 1))
+    parts = [token(char) for char in line]
+    marker = sum(width for _, width in parts[:pos])
+    start, end = 0, len(parts)
+    total = sum(width for _, width in parts)
+    if total > 72:
+        # Keep room for the offending character and its immediate context.
+        while marker > 40:
+            width = parts[start][1]
+            marker -= width
+            total -= width
+            start += 1
+        if start:
+            marker += 3
+            total += 3
+        if total > 72:
+            while total > 69:
+                end -= 1
+                total -= parts[end][1]
+    text = "".join(value for value, _ in parts[start:end])
+    return ("..." if start else "") + text + ("..." if end < len(parts) else ""), marker
+
+
 def render(result, args, data=None):
     if getattr(args, "json", False):
         print(json.dumps(result, indent=2, ensure_ascii=True))
@@ -305,7 +340,8 @@ def render(result, args, data=None):
                 filename = error.get("project_source", getattr(args, "source", args.command))
             print(f"{filename}:{error['line']}:{error['column']} {error['code']}{location}: {error['message']}", file=sys.stderr)
             if error.get("source_line"):
-                print(f"  {error['source_line']}\n  {' ' * (error['column'] - 1)}^", file=sys.stderr)
+                excerpt, marker = source_excerpt(error["source_line"], error["column"])
+                print(f"  {excerpt}\n  {' ' * marker}^", file=sys.stderr)
             for frame in error.get("call_trace", []):
                 print(f"  called {frame['function']} at {frame.get('source_file', frame.get('source_name', '<program>'))}:{frame['line']}:{frame['column']}", file=sys.stderr)
         if args.command == "test":
