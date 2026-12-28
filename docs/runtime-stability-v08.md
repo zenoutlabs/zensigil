@@ -3,6 +3,17 @@
 This change keeps the language grammar. It makes collection limits and source
 errors more consistent. It does not make the interpreter a secure shared server.
 
+## Read a source error in a terminal
+
+The header gives the line and column in the original source, starting at 1.
+The caret below the excerpt uses screen cells. A wide character such as 東
+uses two cells. A combining accent adds no cell. Tabs appear as `\t` so you
+can see a tab that should be spaces. Other control characters appear as escapes.
+
+Long excerpts show up to 72 cells, with three dots where text is missing.
+The JSON output keeps the original line and column. Use those coordinates in
+an editor if your terminal renders emoji or other symbols at a different width.
+
 ## Collection results
 
 `map` checks each callback result before it calls the callback for the next item.
