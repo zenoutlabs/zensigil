@@ -24,8 +24,12 @@ def verify():
                       "tests.zs", "lib/statistics.zs"}
     assert set(files) == expected_files, files.keys()
     commands = []
-    with tempfile.TemporaryDirectory(prefix="zensigil-adoption-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ZenSigil first project ") as temporary:
         directory = Path(temporary)
+        # A local file with the same name must not mask the installed wheel.
+        (directory / "zensigil.py").write_text(
+            'raise RuntimeError("Imported the working directory instead of the wheel")\n',
+            encoding="utf-8")
 
         def cli(*args, expected_exit=0):
             result = subprocess.run([sys.executable, "-I", "-m", "zensigil", *args],
@@ -78,19 +82,32 @@ def verify():
         reopened_tests = cli("test", "reopened", "--fail-if-empty", "--json")
         assert reopened["values"] == result["values"], reopened
         assert (reopened_tests["total"], reopened_tests["passed"]) == (2, 2), reopened_tests
-        # Also prove that the installed console entry point is available outside
-        # the source checkout. The isolated module commands above test semantics.
+        # Exercise the installed command on the same project, after moving the
+        # original source. A working --version alone cannot establish this.
         executable = Path(sys.executable).parent / ("zensigil.exe" if sys.platform == "win32" else "zensigil")
         entry = subprocess.run([str(executable), "--version"], cwd=directory,
                                capture_output=True, text=True, timeout=15)
         assert entry.returncode == 0 and zensigil.__version__ in entry.stdout, entry.stderr
+        for verb, arguments, expected in (
+            ("run", [], portable), ("test", ["--fail-if-empty"], portable_tests)
+        ):
+            invocation = subprocess.run(
+                [str(executable), verb, "latency-review.sigil.json", *arguments, "--json"],
+                cwd=directory, capture_output=True, text=True, timeout=15)
+            assert invocation.returncode == 0, (verb, invocation.stdout, invocation.stderr)
+            actual = json.loads(invocation.stdout)
+            fields = ("ok", "values", "notes", "proposals") if verb == "run" else (
+                "ok", "total", "passed", "failed")
+            for field in fields:
+                assert actual[field] == expected[field], (verb, field, actual, expected)
     report = {"ok": True, "version": zensigil.__version__, "installed_from": str(installed),
               "python": sys.version.split()[0], "platform": sys.platform,
               "source_import_excluded": True, "quickstart_files": sorted(files),
               "expected_summary": result["values"], "changed_summary": changed["values"],
               "invalid_input_rejected": True, "portable_without_source": True,
               "portable_tests_without_source": True, "unpacked_project_defaults": True,
-              "console_entry_point": True, "commands": commands}
+              "console_entry_point": True, "console_portable_run_and_test": True,
+              "local_module_shadow_ignored": True, "commands": commands}
     print(json.dumps(report, indent=2))
 
 
