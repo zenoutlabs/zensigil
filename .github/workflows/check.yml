@@ -23,6 +23,30 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests -v
+      # The playground job already exercises the installed wheel on Linux.
+      - name: Run the quickstart with a clean installation
+        if: matrix.python == '3.12' && runner.os != 'Linux'
+        shell: python
+        run: |
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+          import tempfile
+          import venv
+
+          guide_check = Path("tools/verify_adoption.py").resolve()
+          with tempfile.TemporaryDirectory(prefix="ZenSigil install ") as temporary:
+              root = Path(temporary)
+              subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps",
+                              "--wheel-dir", root, "."], check=True)
+              wheel, = root.glob("zensigil-*.whl")
+              env = root / "venv"
+              venv.create(env, with_pip=True)
+              python = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+              subprocess.run([python, "-I", "-m", "pip", "install", "--no-index",
+                              "--no-deps", wheel], cwd=root, check=True)
+              subprocess.run([python, "-I", guide_check], cwd=root, check=True, timeout=180)
   playground:
     runs-on: ubuntu-latest
     steps:
