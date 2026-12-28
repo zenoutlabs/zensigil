@@ -189,18 +189,46 @@ def playground_resources_valid(web):
         return False
 
 
+def invalid_example_files(names):
+    """Check bundled files with the same read limits as example_program."""
+    from .programs import validate_source_maps
+    for name in sorted(names):
+        for suffix, limit, required in (
+            (".zs", 65536, True), (".json", 1048576, True),
+            (".contract.json", MAX_CONTRACT_BYTES, False),
+            (".proposal.json", MAX_CONTRACT_BYTES, False),
+            (".modules.json", MAX_PROGRAM_BYTES, False),
+        ):
+            path = DEMO / (name + suffix)
+            try:
+                if not required and not path.exists():
+                    continue
+                if not path.is_file():
+                    yield path.name
+                    continue
+                source = read_text(path, limit)
+                if suffix == ".zs":
+                    if not source.strip():
+                        yield path.name
+                else:
+                    value = json_object(source, "Bundled example")
+                    if suffix == ".modules.json":
+                        validate_source_maps(modules=value)
+            except (OSError, ValueError, RecursionError):
+                yield path.name
+
+
 def doctor():
     from .server import CATALOG
     preview = run('say "ZenSigil is ready"\n', {})
     names = example_names()
     expected_names = {entry[0] for entry in CATALOG} | set(names)
+    invalid = list(invalid_example_files(expected_names))
     checks = {"interpreter": bool(preview.get("ok") and preview.get("notes") and preview["notes"][0].get("message") == "ZenSigil is ready"),
               "playground": playground_resources_valid(WEB),
-              "examples": bool(expected_names) and all(
-                  (DEMO / (name + ".zs")).is_file() and (DEMO / (name + ".json")).is_file()
-                  for name in expected_names)}
+              "examples": bool(expected_names) and not invalid}
     return {"ok": all(checks.values()), "version": __version__, "python": sys.version.split()[0],
-            "checks": checks, "example_count": len(names)}
+            "checks": checks, "example_count": len(names), "invalid_example_files": invalid}
 
 
 def add_inputs(command):
@@ -354,6 +382,8 @@ def main(argv=None):
             print(f"ZenSigil {result['version']} · Python {result['python']}")
             for label, ok in result["checks"].items():
                 print(f"  {'PASS' if ok else 'FAIL'} {label}")
+            for name in result["invalid_example_files"]:
+                print(f"    Check bundled file {ascii(name)}")
         return 0 if result["ok"] else 1
     if args.command in {"fmt", "ast", "init"}:
         source = ""

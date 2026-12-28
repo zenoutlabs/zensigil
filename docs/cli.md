@@ -27,8 +27,11 @@ language errors, so a successful copy does not promise a successful preview.
 
 `doctor` checks the installed version, a basic interpreter run, the built
 playground page, and bundled source/input example pairs. `doctor --json` includes
-`ok`, `version`, `python`, individual `checks`, and `example_count`. It is a basic
-installation check, not a full test suite.
+`ok`, `version`, `python`, individual `checks`, `example_count`, and
+`invalid_example_files`. If the examples check fails, compare the listed files
+with a clean copy of the same version. The check reads each source and input
+pair. It checks JSON objects and any bundled module maps. It does not run
+example programs or verify that their business rules are correct.
 
 ## Check and preview
 
