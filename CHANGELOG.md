@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `doctor` now identifies unreadable or blank example sources, invalid JSON
+  inputs and broken module maps by file name. The check never runs an example.
+
 ## 0.8.0 — projects that travel with their tests
 
 - Keep separate test files and test-only modules in portable programs. Unpack a runnable project with its input and contracts.

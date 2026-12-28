@@ -231,6 +231,34 @@ class PortableCLITests(unittest.TestCase):
             self.assertEqual(result.returncode, 1)
             self.assertEqual(source.read_text(), 'say "hello"\n')
 
+    def test_doctor_rejects_broken_example_files_without_running_examples(self):
+        demo = self.directory / "demo"
+        demo.mkdir()
+        for name, _, _ in CATALOG:
+            # Valid source that would fail at runtime is a useful teaching example.
+            (demo / (name + ".zs")).write_text('require false, "demo"')
+            (demo / (name + ".json")).write_text("{}")
+        with patch.object(cli_module, "DEMO", demo):
+            self.assertTrue(cli_module.doctor()["checks"]["examples"])
+            for suffix, contents in [
+                (".zs", b"\xff"), (".zs", b"  "), (".json", b"[1]"),
+                (".json", b'{"x":1,"x":2}'), (".contract.json", b"{"),
+                (".proposal.json", b""), (".modules.json", b'{"lib.zs":3}'),
+            ]:
+                with self.subTest(suffix=suffix, contents=contents):
+                    target = demo / ("hello" + suffix)
+                    original = target.read_bytes() if target.exists() else None
+                    target.write_bytes(contents)
+                    report = cli_module.doctor()
+                    self.assertFalse(report["ok"])
+                    self.assertFalse(report["checks"]["examples"])
+                    self.assertEqual([target.name], report["invalid_example_files"])
+                    if original is None:
+                        target.unlink()
+                    else:
+                        target.write_bytes(original)
+            self.assertTrue(cli_module.doctor()["checks"]["examples"])
+
     def test_doctor_requires_referenced_assets_and_catalog_examples(self):
         web = self.directory / "web"
         web.mkdir()
