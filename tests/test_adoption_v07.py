@@ -262,6 +262,14 @@ class AdoptionTests(unittest.TestCase):
         result = self.cli("run", self.project, "--data", explicit, "--json")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_install_guide_checks_the_wheel_on_both_platforms(self):
+        guide = (ROOT / "docs/quickstart.md").read_text(encoding="utf-8")
+        for python in (".venv/bin/python", r".venv\Scripts\python.exe"):
+            self.assertIn(python + " -I -m zensigil doctor --json", guide.splitlines())
+        for line in guide.splitlines():
+            if " -m zensigil " in line:
+                self.assertIn(" -I -m zensigil ", line)
+
     def test_quickstart_files_run_with_the_documented_result(self):
         guide = (ROOT / "docs/quickstart.md").read_text(encoding="utf-8")
         files = dict(re.findall(r"<!-- file:([^ >]+) -->\s*```[^\n]*\n(.*?)```", guide, re.S))

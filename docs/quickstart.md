@@ -16,7 +16,7 @@ On macOS or Linux:
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install .
-.venv/bin/python -m zensigil doctor --json
+.venv/bin/python -I -m zensigil doctor --json
 ```
 
 On Windows PowerShell:
@@ -24,10 +24,13 @@ On Windows PowerShell:
 ```powershell
 py -3 -m venv .venv
 .venv\Scripts\python.exe -m pip install .
-.venv\Scripts\python.exe -m zensigil doctor --json
+.venv\Scripts\python.exe -I -m zensigil doctor --json
 ```
 
-`doctor` must report `"ok": true`.
+`doctor` must report `"ok": true`. Keep `-I` in the commands below.
+It tells Python to use the installed package even when your current folder
+contains another copy of ZenSigil. This check can catch a failed installation
+that would otherwise appear to work from the source folder.
 If Python cannot create an environment, install the Python venv support for your system.
 Source installation can download build tools. The runtime has no package dependencies.
 To install a downloaded wheel without network access, use:
@@ -44,9 +47,9 @@ This release does not claim a package-index publication.
 ## Create a project
 
 ```sh
-python -m zensigil init latency-review
-python -m zensigil run latency-review --json
-python -m zensigil test latency-review --fail-if-empty --json
+python -I -m zensigil init latency-review
+python -I -m zensigil run latency-review --json
+python -I -m zensigil test latency-review --fail-if-empty --json
 ```
 
 The first run returns `answer: 42`. Both tests must pass.
@@ -136,14 +139,14 @@ test "One zero measurement":
 Run the checks from the parent folder:
 
 ```sh
-python -m zensigil check latency-review --json
-python -m zensigil run latency-review --json
-python -m zensigil test latency-review --fail-if-empty --json
-python -m zensigil lint latency-review --strict
-python -m zensigil fmt latency-review --check
+python -I -m zensigil check latency-review --json
+python -I -m zensigil run latency-review --json
+python -I -m zensigil test latency-review --fail-if-empty --json
+python -I -m zensigil lint latency-review --strict
+python -I -m zensigil fmt latency-review --check
 ```
 
-If the format check reports a change, run `python -m zensigil fmt latency-review --write`.
+If the format check reports a change, run `python -I -m zensigil fmt latency-review --write`.
 Then run the format check again. This also converts Windows line endings to the
 formatter's LF line endings. It does not change the program result.
 
@@ -165,8 +168,8 @@ Restore the original input before the next step.
 ## Share the program
 
 ```sh
-python -m zensigil pack latency-review --name "Latency review" --output latency-review.sigil.json
-python -m zensigil run latency-review.sigil.json --json
+python -I -m zensigil pack latency-review --name "Latency review" --output latency-review.sigil.json
+python -I -m zensigil run latency-review.sigil.json --json
 ```
 
 The portable file contains the entry source, its imported modules, input, and contracts.
