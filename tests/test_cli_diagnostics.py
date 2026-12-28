@@ -10,14 +10,17 @@ from zensigil.__main__ import source_excerpt
 
 
 class DiagnosticDisplay(unittest.TestCase):
-    def check_bad_source(self, source, *flags):
+    def check_bad_source(self, source, *flags, ending="\n"):
+        # Text-mode pipes translate LF to CRLF on Windows. The CLI reads bytes.
         result = subprocess.run(
             [sys.executable, "-m", "zensigil", "check", "-", *flags],
-            input=source + "\n", env=dict(os.environ, PYTHONUTF8="1"),
+            input=(source + ending).encode("utf-8"), env=dict(os.environ, PYTHONUTF8="1"),
             cwd=Path(__file__).resolve().parents[1], capture_output=True,
-            encoding="utf-8", timeout=20,
+            timeout=20,
         )
         self.assertEqual(result.returncode, 1, result)
+        result.stdout = result.stdout.decode("utf-8")
+        result.stderr = result.stderr.decode("utf-8")
         return result
 
     def test_caret_under_unexpected_token(self):
@@ -48,6 +51,16 @@ class DiagnosticDisplay(unittest.TestCase):
         error = json.loads(machine.stdout)["diagnostics"][0]
         self.assertEqual(error["source_line"], source)
         self.assertEqual(error["column"], source.index("@") + 1)
+
+    def test_crlf_preserves_json_and_displays_like_lf(self):
+        source = "emit @"
+        lf = self.check_bad_source(source)
+        crlf = self.check_bad_source(source, ending="\r\n")
+        self.assertEqual(crlf.stderr, lf.stderr)
+        machine = self.check_bad_source(source, "--json", ending="\r\n")
+        error = json.loads(machine.stdout)["diagnostics"][0]
+        self.assertEqual(error["source_line"], source + "\r")
+        self.assertEqual(error["column"], 6)
 
     def test_control_and_end_of_line(self):
         self.assertEqual(source_excerpt("a\x1b[31m", 2), ("a\\x1b[31m", 1))
